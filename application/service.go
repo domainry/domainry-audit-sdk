@@ -67,7 +67,7 @@ type EventStore interface {
 
 type Policy[P, S any] struct {
 	Actor               func(P) contract.Actor
-	WorkspaceID         func(P) string
+	TenantID            func(P) string
 	ValidateCommand     func(P) error
 	ValidateQuery       func(P) error
 	ValidateSystemQuery func(S) error
@@ -114,7 +114,7 @@ func (s *Service[P, S]) AppendAudit(ctx context.Context, request AppendRequest[P
 		return appError(apperror.KindInternal, "backend.audit.repository_unavailable", nil)
 	}
 	event := s.NewAuditEvent(ctx, request)
-	if err := s.store.InsertAuditEvent(ctx, event.WorkspaceID, event); err != nil {
+	if err := s.store.InsertAuditEvent(ctx, event.TenantID, event); err != nil {
 		return appError(apperror.KindInternal, "backend.internal", err)
 	}
 	return nil
@@ -145,7 +145,7 @@ func (s *Service[P, S]) Events(ctx context.Context, query contract.AuditEventQue
 	if s.policy.CanView == nil || !s.policy.CanView(principal) {
 		return nil, appError(apperror.KindForbidden, "backend.audit.view_permission_required", nil)
 	}
-	events, err := s.ListAuditEvents(ctx, s.workspaceID(principal), query)
+	events, err := s.ListAuditEvents(ctx, s.tenantID(principal), query)
 	if err != nil {
 		return nil, appError(apperror.KindInternal, "backend.internal", err)
 	}
@@ -167,21 +167,21 @@ func (s *Service[P, S]) Options(ctx context.Context, query contract.AuditOptionQ
 	default:
 		return nil, appError(apperror.KindBadRequest, "backend.audit.option_field_invalid", nil)
 	}
-	options, err := s.ListAuditOptions(ctx, s.workspaceID(principal), query)
+	options, err := s.ListAuditOptions(ctx, s.tenantID(principal), query)
 	if err != nil {
 		return nil, appError(apperror.KindInternal, "backend.internal", err)
 	}
 	return options, nil
 }
 
-func (s *Service[P, S]) ListAuditEvents(ctx context.Context, workspaceID string, query contract.AuditEventQuery) ([]contract.AuditEvent, error) {
+func (s *Service[P, S]) ListAuditEvents(ctx context.Context, tenantID string, query contract.AuditEventQuery) ([]contract.AuditEvent, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	if s == nil || s.store == nil {
 		return nil, appError(apperror.KindInternal, "backend.audit.repository_unavailable", nil)
 	}
-	return s.store.ListAuditEvents(ctx, workspaceID, query)
+	return s.store.ListAuditEvents(ctx, tenantID, query)
 }
 
 func (s *Service[P, S]) ListAuditEventsForSystem(ctx context.Context, scope S, query contract.AuditEventQuery) ([]contract.AuditEvent, error) {
@@ -199,28 +199,28 @@ func (s *Service[P, S]) ListAuditEventsForSystem(ctx context.Context, scope S, q
 	return s.store.ListAuditEventsForSystem(ctx, scope, query)
 }
 
-func (s *Service[P, S]) ListAuditOptions(ctx context.Context, workspaceID string, query contract.AuditOptionQuery) ([]contract.AuditOption, error) {
+func (s *Service[P, S]) ListAuditOptions(ctx context.Context, tenantID string, query contract.AuditOptionQuery) ([]contract.AuditOption, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	if s == nil || s.store == nil {
 		return nil, appError(apperror.KindInternal, "backend.audit.repository_unavailable", nil)
 	}
-	return s.store.ListAuditOptions(ctx, workspaceID, query)
+	return s.store.ListAuditOptions(ctx, tenantID, query)
 }
 
 func (s *Service[P, S]) validateQuery(p P) error {
 	if s == nil || s.policy.ValidateQuery == nil {
-		return appError(apperror.KindForbidden, "backend.workspace_scope_required", nil)
+		return appError(apperror.KindForbidden, "backend.tenant_scope_required", nil)
 	}
 	if err := s.policy.ValidateQuery(p); err != nil {
-		return appError(apperror.KindForbidden, "backend.workspace_scope_required", err)
+		return appError(apperror.KindForbidden, "backend.tenant_scope_required", err)
 	}
 	return nil
 }
-func (s *Service[P, S]) workspaceID(p P) string {
-	if s != nil && s.policy.WorkspaceID != nil {
-		if value := strings.TrimSpace(s.policy.WorkspaceID(p)); value != "" {
+func (s *Service[P, S]) tenantID(p P) string {
+	if s != nil && s.policy.TenantID != nil {
+		if value := strings.TrimSpace(s.policy.TenantID(p)); value != "" {
 			return value
 		}
 	}

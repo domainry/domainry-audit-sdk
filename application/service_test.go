@@ -10,13 +10,13 @@ import (
 
 type testPrincipal struct {
 	known, view bool
-	workspace   string
+	tenant      string
 	user        string
 }
 
 func TestServiceCorrelatesAuditWithAcceptedOperation(t *testing.T) {
 	service := NewService(&memoryStore{}, testPolicy())
-	principal := testPrincipal{known: true, view: true, workspace: "workspace-1", user: "user-1"}
+	principal := testPrincipal{known: true, view: true, tenant: "tenant-1", user: "user-1"}
 	ctx := requestcontext.WithOwnerExecutionID(t.Context(), "operation-1")
 	event := service.NewAuditEvent(ctx, AppendRequest[testPrincipal]{
 		Family: contract.EventFamilyBusinessAction, Event: "action.executed", Principal: principal, OwnerRunID: "workflow-1", Metadata: map[string]any{"action_key": "order.approve"},
@@ -38,8 +38,8 @@ type memoryStore struct {
 	options []contract.AuditOption
 }
 
-func (s *memoryStore) InsertAuditEvent(_ context.Context, workspace string, event contract.AuditEvent) error {
-	if workspace != event.WorkspaceID {
+func (s *memoryStore) InsertAuditEvent(_ context.Context, tenant string, event contract.AuditEvent) error {
+	if tenant != event.TenantID {
 		return context.Canceled
 	}
 	s.events = append(s.events, event)
@@ -58,9 +58,9 @@ func (s *memoryStore) ListAuditOptions(context.Context, string, contract.AuditOp
 func testPolicy() Policy[testPrincipal, testScope] {
 	return Policy[testPrincipal, testScope]{
 		Actor: func(p testPrincipal) contract.Actor {
-			return contract.Actor{WorkspaceID: p.workspace, SubjectID: p.user, Kind: "user"}
+			return contract.Actor{TenantID: p.tenant, SubjectID: p.user, Kind: "user"}
 		},
-		WorkspaceID:     func(p testPrincipal) string { return p.workspace },
+		TenantID:        func(p testPrincipal) string { return p.tenant },
 		ValidateCommand: func(testPrincipal) error { return nil },
 		ValidateQuery:   func(testPrincipal) error { return nil },
 		ValidateSystemQuery: func(s testScope) error {
@@ -77,9 +77,9 @@ func testPolicy() Policy[testPrincipal, testScope] {
 func TestServiceOwnsReusableAuditApplicationFlow(t *testing.T) {
 	store := &memoryStore{options: []contract.AuditOption{{Value: "created", Label: "created"}}}
 	service := NewService(store, testPolicy())
-	principal := testPrincipal{known: true, view: true, workspace: "workspace-1", user: "user-1"}
+	principal := testPrincipal{known: true, view: true, tenant: "tenant-1", user: "user-1"}
 	service.AppendWithMetadata(t.Context(), contract.EventFamilyBusinessRecord, "record_created", "order", "order-1", principal, "created", nil, map[string]any{"password": "secret"}, map[string]any{"token": "secret"})
-	if len(store.events) != 1 || store.events[0].WorkspaceID != "workspace-1" || store.events[0].ActorID != "user-1" {
+	if len(store.events) != 1 || store.events[0].TenantID != "tenant-1" || store.events[0].ActorID != "user-1" {
 		t.Fatalf("events=%#v", store.events)
 	}
 	if store.events[0].After["password"] != "[REDACTED]" || store.events[0].Metadata["token"] != "[REDACTED]" {
@@ -100,7 +100,7 @@ func TestServiceRejectsUnknownAndInvalidOptionQueries(t *testing.T) {
 	if _, err := service.Events(t.Context(), contract.AuditEventQuery{}, testPrincipal{}); err == nil {
 		t.Fatal("unknown principal was accepted")
 	}
-	principal := testPrincipal{known: true, view: true, workspace: "workspace-1"}
+	principal := testPrincipal{known: true, view: true, tenant: "tenant-1"}
 	if _, err := service.Options(t.Context(), contract.AuditOptionQuery{Field: "password"}, principal); err == nil {
 		t.Fatal("invalid option field was accepted")
 	}

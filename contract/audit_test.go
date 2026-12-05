@@ -42,7 +42,7 @@ func TestClassifyAuditEventUsesRegisteredFamily(t *testing.T) {
 
 func TestBuildEventRejectsUnregisteredFamilyAndMissingRequiredMetadata(t *testing.T) {
 	now := time.Date(2026, 9, 23, 8, 30, 0, 0, time.UTC)
-	base := AppendRequest{Family: EventFamilyAuditExport, Event: "audit_export_prepared", Actor: Actor{WorkspaceID: "workspace-1"}}
+	base := AppendRequest{Family: EventFamilyAuditExport, Event: "audit_export_prepared", Actor: Actor{TenantID: "tenant-1"}}
 	if _, err := BuildEvent(base, now); err == nil {
 		t.Fatal("Audit export without required metadata was accepted")
 	}
@@ -72,9 +72,9 @@ func TestBuildEventKeepsRequestIDWithIdempotencyKey(t *testing.T) {
 		Family:         EventFamilyAuditExport,
 		Event:          "audit_export_conflict",
 		Actor: Actor{
-			WorkspaceID: "workspace-1",
-			SubjectID:   "user-1",
-			RequestID:   "req-1",
+			TenantID:  "tenant-1",
+			SubjectID: "user-1",
+			RequestID: "req-1",
 		},
 		Metadata: map[string]any{"artifact_id": "artifact-1", "result": "conflict", "reason": "fingerprint_conflict"},
 	}
@@ -100,7 +100,7 @@ func TestBuildEventKeepsExplicitBusinessLineage(t *testing.T) {
 	event, err := BuildEvent(AppendRequest{
 		OperationID: " operation-1 ", OwnerRunID: " workflow-1 ",
 		Family: EventFamilyBusinessAction, Event: "action.executed",
-		Actor:    Actor{WorkspaceID: "workspace-1", SubjectID: "user-1", CausationID: " cause-1 "},
+		Actor:    Actor{TenantID: "tenant-1", SubjectID: "user-1", CausationID: " cause-1 "},
 		Metadata: map[string]any{"action_key": "order.approve"},
 	}, now)
 	if err != nil {

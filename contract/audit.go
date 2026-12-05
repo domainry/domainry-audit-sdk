@@ -31,7 +31,7 @@ type ExportRequest struct {
 }
 type ExportArtifact struct {
 	ArtifactID               string       `json:"artifact_id"`
-	WorkspaceID              string       `json:"workspace_id"`
+	TenantID                 string       `json:"tenant_id"`
 	RequesterUserID          string       `json:"requester_user_id"`
 	RoleKey                  string       `json:"role_key"`
 	IdempotencyKey           string       `json:"idempotency_key"`
@@ -58,10 +58,10 @@ type ExportStore interface {
 }
 
 type ExportPrincipal struct {
-	WorkspaceID, UserID, RoleKey, AuthorizationRevision, SystemScope string
-	RequestID                                                        string
-	SystemCapabilities                                               []string
-	AuthorizationContext                                             any `json:"-"`
+	TenantID, UserID, RoleKey, AuthorizationRevision, SystemScope string
+	RequestID                                                     string
+	SystemCapabilities                                            []string
+	AuthorizationContext                                          any `json:"-"`
 }
 type ExportPrepared struct {
 	ArtifactID    string       `json:"artifact_id"`
@@ -110,7 +110,7 @@ const (
 )
 
 type Actor struct {
-	WorkspaceID           string `json:"workspace_id"`
+	TenantID              string `json:"tenant_id"`
 	SubjectID             string `json:"subject_id"`
 	RoleKey               string `json:"role_key,omitempty"`
 	Kind                  string `json:"kind,omitempty"`
@@ -145,9 +145,9 @@ func BuildEvent(request AppendRequest, now time.Time) (AuditEvent, error) {
 	if request.CausationID == "" {
 		request.CausationID = strings.TrimSpace(request.Actor.CausationID)
 	}
-	request.Actor.WorkspaceID = strings.TrimSpace(request.Actor.WorkspaceID)
-	if request.Actor.WorkspaceID == "" {
-		return AuditEvent{}, fmt.Errorf("audit workspace is required")
+	request.Actor.TenantID = strings.TrimSpace(request.Actor.TenantID)
+	if request.Actor.TenantID == "" {
+		return AuditEvent{}, fmt.Errorf("audit tenant is required")
 	}
 	if strings.TrimSpace(request.Actor.SubjectID) == "" {
 		request.Actor.SubjectID = "system"
@@ -156,7 +156,7 @@ func BuildEvent(request AppendRequest, now time.Time) (AuditEvent, error) {
 	if metadata == nil {
 		metadata = map[string]any{}
 	}
-	metadata["workspace_id"] = request.Actor.WorkspaceID
+	metadata["tenant_id"] = request.Actor.TenantID
 	if request.Actor.RequestID != "" {
 		metadata["request_id"] = request.Actor.RequestID
 	}
@@ -180,14 +180,14 @@ func BuildEvent(request AppendRequest, now time.Time) (AuditEvent, error) {
 	} else if err := entityid.Validate("audevt", eventID); err != nil {
 		return AuditEvent{}, fmt.Errorf("validate audit event id: %w", err)
 	}
-	return AuditEvent{AuditEventID: eventID, IdempotencyKey: strings.TrimSpace(request.IdempotencyKey), WorkspaceID: request.Actor.WorkspaceID, OperationID: request.OperationID, CausationID: request.CausationID, OwnerRunID: request.OwnerRunID, Family: request.Family, Event: request.Event, ObjectKey: request.ObjectKey, RecordID: request.RecordID, ActorID: request.Actor.SubjectID, RoleKey: request.Actor.RoleKey, Summary: strings.TrimSpace(request.Summary), Metadata: metadata, Before: secrets.RedactMap(request.Before), After: secrets.RedactMap(request.After), CreatedAt: now.Format(time.RFC3339)}, nil
+	return AuditEvent{AuditEventID: eventID, IdempotencyKey: strings.TrimSpace(request.IdempotencyKey), TenantID: request.Actor.TenantID, OperationID: request.OperationID, CausationID: request.CausationID, OwnerRunID: request.OwnerRunID, Family: request.Family, Event: request.Event, ObjectKey: request.ObjectKey, RecordID: request.RecordID, ActorID: request.Actor.SubjectID, RoleKey: request.Actor.RoleKey, Summary: strings.TrimSpace(request.Summary), Metadata: metadata, Before: secrets.RedactMap(request.Before), After: secrets.RedactMap(request.After), CreatedAt: now.Format(time.RFC3339)}, nil
 }
 
 type AuditEvent struct {
 	ID             int64          `json:"id"`
 	AuditEventID   string         `json:"audit_event_id"`
 	IdempotencyKey string         `json:"-"`
-	WorkspaceID    string         `json:"workspace_id"`
+	TenantID       string         `json:"tenant_id"`
 	OperationID    string         `json:"operation_id,omitempty"`
 	CausationID    string         `json:"causation_id,omitempty"`
 	OwnerRunID     string         `json:"owner_run_id,omitempty"`

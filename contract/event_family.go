@@ -25,7 +25,7 @@ const (
 	EventFamilyRuntimeSecurity        = "runtime.security"
 	EventFamilyRuntimeUpload          = "runtime.upload"
 	EventFamilyRuntimeWorkflow        = "runtime.workflow"
-	EventFamilyRuntimeWorkspace       = "runtime.workspace"
+	EventFamilyRuntimeTenant          = "runtime.tenant"
 )
 
 // EventFamilyRegistration is the closed contract for one semantic family of
@@ -98,8 +98,8 @@ var eventFamilyRegistrations = map[string]EventFamilyRegistration{
 	EventFamilyRuntimeWorkflow: {
 		Key: EventFamilyRuntimeWorkflow, Owner: "workflow", Class: EventClassGovernance,
 	},
-	EventFamilyRuntimeWorkspace: {
-		Key: EventFamilyRuntimeWorkspace, Owner: "workspace", Class: EventClassGovernance,
+	EventFamilyRuntimeTenant: {
+		Key: EventFamilyRuntimeTenant, Owner: "tenant", Class: EventClassGovernance,
 		RequiredMetadata: []string{"action_key"},
 	},
 }
@@ -170,7 +170,7 @@ func validateEventFamily(family, event string, metadata map[string]any) (EventFa
 }
 
 func ValidatePreparedEvent(event Event) error {
-	if strings.TrimSpace(event.WorkspaceID) == "" || entityid.Validate("audevt", event.AuditEventID) != nil || strings.TrimSpace(event.CreatedAt) == "" {
+	if strings.TrimSpace(event.TenantID) == "" || entityid.Validate("audevt", event.AuditEventID) != nil || strings.TrimSpace(event.CreatedAt) == "" {
 		return fmt.Errorf("prepared audit event is incomplete")
 	}
 	_, err := validateEventFamily(event.Family, event.Event, event.Metadata)
